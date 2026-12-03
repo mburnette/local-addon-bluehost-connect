@@ -304,6 +304,11 @@ test('store encrypts secrets and never exposes them to the renderer', () => {
 	const pub = reopened.getPublicLink('site1');
 	assert.equal(pub.password, undefined);
 	assert.equal(pub.hasPassword, true);
+
+	reopened.setLink('site2', { mode: 'api', host: 'h', username: 'u', domain: 'shop.example.com' });
+	assert.deepEqual(reopened.linkedSites(), { site1: null, site2: 'shop.example.com' });
+	reopened.removeLink('site1');
+	assert.deepEqual(reopened.linkedSites(), { site2: 'shop.example.com' });
 });
 
 test('parses rsync itemized dry-run output, including odd file names', () => {
@@ -496,4 +501,43 @@ test('a failed import into a shared database restores only the site\'s own table
 	await assert.rejects(service.push('site1', { files: false, purgeCache: false }), /previous database was restored/);
 	const restore = transport.execs().find((c) => c.includes('local-backup-before-push.sql') && /db import/.test(c));
 	assert.equal(restore, `cd '${WEBROOT}' && ${WP} db import '${PRIVATE}/local-backup-before-push.sql'`);
+});
+
+// ---------------------------------------------------------------- Windows paths (reported by Mario Scorpio, 2026-12)
+
+/** Runs fn with process.platform reading 'win32', restoring it afterwards. */
+async function asWindows(fn) {
+	const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+	Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+	try {
+		return await fn();
+	} finally {
+		Object.defineProperty(process, 'platform', platform);
+	}
+}
+
+test('on Windows, paths for Local\'s Cygwin rsync and ssh use /cygdrive/<drive>, as Local Connect does', async () => {
+	const modulePath = require.resolve('../lib/main/transport');
+	const windows = await asWindows(() => {
+		delete require.cache[modulePath];
+		return require('../lib/main/transport').toPosixPath;
+	});
+	delete require.cache[modulePath];
+	assert.equal(windows('C:\\Users\\Jo Doe\\AppData\\Roaming\\Local\\ssh\\id_rsa'), '/cygdrive/c/Users/Jo Doe/AppData/Roaming/Local/ssh/id_rsa');
+	assert.equal(windows('D:\\Local Sites\\shop\\app\\public\\'), '/cygdrive/d/Local Sites/shop/app/public');
+	assert.equal(windows('\\\\server\\share\\site'), '//server/share/site', 'network paths keep their two leading slashes');
+});
+
+test('on Windows, a database pull hands Local\'s WP-CLI the dump path unquoted and with forward slashes', async () => {
+	const service = makeService({ transport: fakeTransport({ respond: (c) => (/db export/.test(c) ? 'table_prefix=wp_\nhome=https://shop.example.com\n' : '') }) });
+	const localWp = [];
+	const run = service._wpCli.run;
+	service._wpCli.run = async (site, args) => { localWp.push(args.join(' ')); return run(site, args); };
+	// Backslashes are ordinary file-name characters here, so a Windows-looking name still works on disk.
+	const localDump = path.join(tmp(), 'C:\\Users\\Jo Doe\\AppData\\Local\\Temp\\pull.sql');
+	service._tempName = () => ({ token: 'abc', local: localDump });
+	await asWindows(() => service.pull('site1', { files: false, backupLocal: false }));
+	const imported = localWp.find((c) => c.startsWith('db import '));
+	assert.equal(imported, `db import ${localDump.replace(/\\/g, '/')}`);
+	assert.doesNotMatch(imported, /["\\]/);
 });

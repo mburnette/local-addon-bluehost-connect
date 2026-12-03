@@ -5,6 +5,14 @@ turns that section into the new version's entry and uses it as the GitHub releas
 
 ## Unreleased
 
+- Windows: logging in with Local's SSH key failed, and pulls stopped while importing the database. Paths now take
+  the form Local's bundled ssh, rsync and MySQL client expect. A Windows 11 user found and fixed both in ConnectLocal
+  for Pressable and confirmed a full pull with them.
+- Sites linked to Bluehost show a small Bluehost logo next to their name in Local's sites list. Other ConnectLocal
+  add-ons show theirs in the same spot, so a site linked to several hosts shows each host's logo side by side.
+  Hover a logo to see which Bluehost site it is linked to.
+- **Tools → Bluehost** shows a green check while the open site is linked.
+
 ## 1.1.1 - 2026-10-31
 
 - Pushing to a folder whose path has a space no longer splits the path on the server, which could make a push

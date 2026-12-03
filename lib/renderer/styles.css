@@ -424,3 +424,20 @@
 	opacity: 0.75;
 	padding-top: 12px;
 }
+
+/* Tools tab entry: host name plus a check while the site is linked. */
+.BHConnect_MenuLabel {
+	align-items: center;
+	display: inline-flex;
+	gap: 6px;
+}
+
+.BHConnect_LinkedCheck {
+	flex-shrink: 0;
+	height: 14px;
+	stroke: #51bb7b;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 2.25;
+	width: 14px;
+}

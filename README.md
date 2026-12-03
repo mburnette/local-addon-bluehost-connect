@@ -68,6 +68,8 @@ To build a package yourself, run `npm run package`, or use `npm run release -- p
    - Every pull moves the Local files it replaces or deletes into `app/bluehost-backups/pull-<time>/` instead of discarding them; the last 3 are kept. If you pull by mistake, copy them back from there.
    - Pull options: Files and/or Database; back up the Local database first; delete Local files that aren't on Bluehost (on by default).
 
+Once a site is linked, a small Bluehost logo appears next to its name in Local's sites list, and **Tools → Bluehost** shows a green check. Other ConnectLocal add-ons put their logos in the same spot, so a site linked to more than one host shows each logo side by side.
+
 Progress appears in Local's site overlay. When the transfer finishes, a banner reports success or the error.
 
 ### Pull a Bluehost site into a new Local site
@@ -159,7 +161,7 @@ Bluehost **rate-limits new SSH connections**: after a few dozen logins in a few 
 - **Bluehost Cloud** has been inspected on a live site (layout, managed links, WP-CLI, rsync), and its layout is covered by the end-to-end test, but a full push to a live Cloud site hasn't been run yet. Its edge cache is not purged beyond `wp cache flush`.
 - **No hosting backups.** Bluehost has no public API to trigger a backup, so only the database is backed up before a push. Take a backup in the Bluehost Portal before a first push of files with deletion on.
 - **Multisite:** the domain columns in `wp_blogs` and `wp_site` are not rewritten.
-- **Windows:** password auth is not supported (use the SSH key option), and nothing has been tested on Windows.
+- **Windows:** password auth is not supported (use the SSH key option). A full pull has been run on Windows 11 with ConnectLocal for Pressable after the Windows path fixes; pushes haven't been tried on Windows.
 
 ## Development
 
@@ -201,7 +203,22 @@ lib/
   main/updater.js          checks GitHub releases and installs updates through Local's add-on installer
   renderer.js              hooks: Tools → Bluehost tab, header pull/push buttons, create-site option, stylesheet
   renderer/components.js   React UI (plain React.createElement, no build step)
+  renderer/siteMarks.js    logo marks in Local's sites list, shared with other ConnectLocal add-ons by DOM convention
 ```
+
+### Sites-list marks (keep in sync across ConnectLocal add-ons)
+
+Local has no hook for its sites list, so `renderer/siteMarks.js` adds the host's logo to each linked site's row
+directly. Every ConnectLocal add-on carries its own copy of that file and follows the same convention, so their
+logos share one strip per row instead of colliding:
+
+- one `span[data-connectlocal-marks]` per row, right after the site name, created by whichever add-on needs it first
+  and removed by whichever add-on empties it;
+- one `span[data-connectlocal-host="<host>"]` per linked add-on inside it, in alphabetical order of the host key;
+- inline styles only, so a mark never relies on another add-on's stylesheet.
+
+A new host's add-on keeps `siteMarks.js` unchanged and only changes the `hostKey`, `label`, `color` and IPC channel
+it passes in from `renderer.js`. If the convention itself changes, change it in every add-on.
 
 ## Releasing
 
